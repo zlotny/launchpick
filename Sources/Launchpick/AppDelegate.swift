@@ -37,6 +37,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var launcherModifiers = CGEventFlags.maskCommand
     private var suppressSystemShortcut = false
 
+    // Replace Cmd+Tab (intercept system app switcher)
+    private var replaceCmdTab = false
+
     // Same-app window cycling hotkey
     private let sameAppHotKeyID: UInt32 = 2
     private let sameAppVisibleHotKeyID: UInt32 = 3
@@ -134,11 +137,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func loadSwitcherShortcut(from config: LaunchpickConfig) {
-        let shortcut = config.switcherShortcut ?? "alt+tab"
-        let parsed = LaunchpickConfig.parseSwitcherShortcut(shortcut)
-        switcherKeyCode = parsed.keyCode
-        switcherModifiers = parsed.modifiers
-        switcherHoldModifier = parsed.holdModifier
+        replaceCmdTab = config.replaceCmdTab ?? false
+        if replaceCmdTab {
+            // Override to Cmd+Tab — the event tap will intercept these events
+            // and prevent the macOS app switcher from appearing
+            switcherKeyCode = 48 // Tab
+            switcherModifiers = .maskCommand
+            switcherHoldModifier = .maskCommand
+        } else {
+            let shortcut = config.switcherShortcut ?? "alt+tab"
+            let parsed = LaunchpickConfig.parseSwitcherShortcut(shortcut)
+            switcherKeyCode = parsed.keyCode
+            switcherModifiers = parsed.modifiers
+            switcherHoldModifier = parsed.holdModifier
+        }
     }
 
     private func registerSameAppHotKey(from config: LaunchpickConfig) {
