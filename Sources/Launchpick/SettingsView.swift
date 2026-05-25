@@ -215,6 +215,7 @@ class SettingsState: ObservableObject {
     @Published var spotlightShortcut: String = ""
     @Published var groupByApp: Bool = false
     @Published var replaceCmdTab: Bool = false
+    @Published var mirrorOnAllScreens: Bool = false
     var columns: Int = 4
 
     var selectedIndex: Int? {
@@ -243,6 +244,7 @@ class SettingsState: ObservableObject {
         spotlightShortcut = config.spotlightShortcut ?? ""
         groupByApp = config.groupByApp ?? false
         replaceCmdTab = config.replaceCmdTab ?? false
+        mirrorOnAllScreens = config.mirrorOnAllScreens ?? false
         columns = config.columns ?? 4
         launchers = config.launchers.map { EditableLauncher.from($0) }
         selectedID = launchers.first?.id
@@ -261,6 +263,7 @@ class SettingsState: ObservableObject {
             spotlightShortcut: spotlightShortcut.isEmpty ? nil : spotlightShortcut,
             groupByApp: groupByApp ? true : nil,
             replaceCmdTab: replaceCmdTab ? true : nil,
+            mirrorOnAllScreens: mirrorOnAllScreens ? true : nil,
             columns: columns,
             launchers: launchers.map { $0.toConfig() }
         )
@@ -635,6 +638,8 @@ struct GeneralSettingsTab: View {
                     .onChange(of: state.replaceCmdTab) { _ in state.save() }
                 Toggle("Group windows by application", isOn: $state.groupByApp)
                     .onChange(of: state.groupByApp) { _ in state.save() }
+                Toggle("Mirror on all screens", isOn: $state.mirrorOnAllScreens)
+                    .onChange(of: state.mirrorOnAllScreens) { _ in state.save() }
                 if !state.replaceCmdTab {
                     HStack {
                         Text("All Windows")
@@ -661,7 +666,7 @@ struct GeneralSettingsTab: View {
                     }
                     .frame(width: 200, height: 28)
                 }
-                Text("Replace Cmd+Tab: intercepts the system Cmd+Tab shortcut to open the Launchpick window switcher instead.\nAll Windows: hold modifier + press key to cycle, release to activate.\nCycle Same App: each press brings the next window of the current app to front.\nCycle Same App (Visible): same but skips minimized windows.")
+                Text("Replace Cmd+Tab: intercepts the system Cmd+Tab shortcut to open the Launchpick window switcher instead.\nMirror on all screens: displays the switcher simultaneously on every connected display.\nAll Windows: hold modifier + press key to cycle, release to activate.\nCycle Same App: each press brings the next window of the current app to front.\nCycle Same App (Visible): same but skips minimized windows.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
