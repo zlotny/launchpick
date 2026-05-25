@@ -214,6 +214,7 @@ class SettingsState: ObservableObject {
     @Published var suppressSystemShortcut: Bool = false
     @Published var spotlightShortcut: String = ""
     @Published var groupByApp: Bool = false
+    @Published var replaceCmdTab: Bool = false
     var columns: Int = 4
 
     var selectedIndex: Int? {
@@ -241,6 +242,7 @@ class SettingsState: ObservableObject {
         suppressSystemShortcut = config.suppressSystemShortcut ?? false
         spotlightShortcut = config.spotlightShortcut ?? ""
         groupByApp = config.groupByApp ?? false
+        replaceCmdTab = config.replaceCmdTab ?? false
         columns = config.columns ?? 4
         launchers = config.launchers.map { EditableLauncher.from($0) }
         selectedID = launchers.first?.id
@@ -258,6 +260,7 @@ class SettingsState: ObservableObject {
             suppressSystemShortcut: suppressSystemShortcut,
             spotlightShortcut: spotlightShortcut.isEmpty ? nil : spotlightShortcut,
             groupByApp: groupByApp ? true : nil,
+            replaceCmdTab: replaceCmdTab ? true : nil,
             columns: columns,
             launchers: launchers.map { $0.toConfig() }
         )
@@ -628,15 +631,19 @@ struct GeneralSettingsTab: View {
             }
 
             Section("Window Switcher") {
+                Toggle("Replace Cmd+Tab (macOS default)", isOn: $state.replaceCmdTab)
+                    .onChange(of: state.replaceCmdTab) { _ in state.save() }
                 Toggle("Group windows by application", isOn: $state.groupByApp)
                     .onChange(of: state.groupByApp) { _ in state.save() }
-                HStack {
-                    Text("All Windows")
-                    Spacer()
-                    ShortcutRecorderView(shortcut: $state.switcherShortcut) {
-                        state.save()
+                if !state.replaceCmdTab {
+                    HStack {
+                        Text("All Windows")
+                        Spacer()
+                        ShortcutRecorderView(shortcut: $state.switcherShortcut) {
+                            state.save()
+                        }
+                        .frame(width: 200, height: 28)
                     }
-                    .frame(width: 200, height: 28)
                 }
                 HStack {
                     Text("Cycle Same App")
@@ -654,7 +661,7 @@ struct GeneralSettingsTab: View {
                     }
                     .frame(width: 200, height: 28)
                 }
-                Text("All Windows: hold modifier + press key to cycle, release to activate.\nCycle Same App: each press brings the next window of the current app to front.\nCycle Same App (Visible): same but skips minimized windows.")
+                Text("Replace Cmd+Tab: intercepts the system Cmd+Tab shortcut to open the Launchpick window switcher instead.\nAll Windows: hold modifier + press key to cycle, release to activate.\nCycle Same App: each press brings the next window of the current app to front.\nCycle Same App (Visible): same but skips minimized windows.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }

@@ -9,6 +9,7 @@ struct LaunchpickConfig: Codable {
     var suppressSystemShortcut: Bool?
     var spotlightShortcut: String?
     var groupByApp: Bool?
+    var replaceCmdTab: Bool?
     var columns: Int?
     var launchers: [ConfigLauncher]
 
@@ -81,7 +82,7 @@ struct LaunchpickConfig: Codable {
             ]
         }
 
-        return LaunchpickConfig(shortcut: "cmd+shift+space", switcherShortcut: "alt+tab", sameAppSwitcherShortcut: "alt+cmd+p", sameAppVisibleShortcut: nil, suppressSystemShortcut: false, spotlightShortcut: nil, columns: 4, launchers: launchers)
+        return LaunchpickConfig(shortcut: "cmd+shift+space", switcherShortcut: "alt+tab", sameAppSwitcherShortcut: "alt+cmd+p", sameAppVisibleShortcut: nil, suppressSystemShortcut: false, spotlightShortcut: nil, groupByApp: nil, replaceCmdTab: false, columns: 4, launchers: launchers)
     }
 
     /// Derive the visible-only shortcut by adding shift to the same-app shortcut
