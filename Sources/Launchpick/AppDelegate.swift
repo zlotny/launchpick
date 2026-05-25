@@ -16,7 +16,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var isShowingPanel = false
 
     // Window switcher properties
-    private var switcherPanel: WindowSwitcherPanel!
+    private var switcherPanels: [WindowSwitcherPanel] = []
     private var switcherState = WindowSwitcherState()
     private var isSwitcherVisible = false
     private var switcherPendingAdvances = 0
@@ -31,6 +31,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var switcherKeyCode: Int64 = 48
     private var switcherModifiers = CGEventFlags.maskCommand
     private var switcherHoldModifier = CGEventFlags.maskCommand
+
+    // Mirror switcher on all screens
+    private var mirrorOnAllScreens = false
 
     // Launcher shortcut (parsed for event tap suppression of system shortcuts)
     private var launcherKeyCode: Int64 = 49
@@ -134,6 +137,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func loadSwitcherShortcut(from config: LaunchpickConfig) {
+        mirrorOnAllScreens = config.mirrorOnAllScreens ?? false
         let shortcut = config.switcherShortcut ?? "alt+tab"
         let parsed = LaunchpickConfig.parseSwitcherShortcut(shortcut)
         switcherKeyCode = parsed.keyCode
@@ -547,11 +551,27 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Window Switcher
 
-    private func setupSwitcherPanel() {
-        switcherPanel = WindowSwitcherPanel()
-
+    private func switcherPanelWindow() -> WindowSwitcherPanel {
+        let panel = WindowSwitcherPanel()
         let hostingView = NSHostingView(rootView: WindowSwitcherView(state: switcherState))
-        switcherPanel.contentView = hostingView
+        panel.contentView = hostingView
+        return panel
+    }
+
+    private func setupSwitcherPanel() {
+        switcherPanels = [switcherPanelWindow()]
+    }
+
+    private func rebuildSwitcherPanels(mirrorOnAllScreens: Bool) {
+        for p in switcherPanels {
+            p.orderOut(nil)
+        }
+        if mirrorOnAllScreens {
+            let screens = NSScreen.screens
+            switcherPanels = screens.map { _ in switcherPanelWindow() }
+        } else {
+            switcherPanels = [switcherPanelWindow()]
+        }
     }
 
     // MARK: - CGEventTap (runs on main run loop)
@@ -740,16 +760,31 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         switcherState.columns = columns
 
         let panelWidth = CGFloat(columns) * 160 + 32
-        // 70 = top padding (12) + scroll padding (16) + info area (~42)
         let panelHeight = min(70 + CGFloat(rows) * 160, screenFrame.height * 0.85)
+        let panelSize = NSSize(width: panelWidth, height: panelHeight)
 
-        switcherPanel.setContentSize(NSSize(width: panelWidth, height: panelHeight))
+        // Rebuild panels for the screens
+        let mirrorOnAllScreens = config.mirrorOnAllScreens ?? false
+        self.mirrorOnAllScreens = mirrorOnAllScreens
+        rebuildSwitcherPanels(mirrorOnAllScreens: mirrorOnAllScreens)
 
-        let x = screenFrame.midX - panelWidth / 2
-        let y = screenFrame.midY - panelHeight / 2
-        switcherPanel.setFrameOrigin(NSPoint(x: x, y: y))
+        // Position and show each panel
+        let screens = NSScreen.screens
+        for (i, panel) in switcherPanels.enumerated() {
+            panel.setContentSize(panelSize)
 
-        switcherPanel.orderFront(nil)
+            let screen: NSScreen
+            if mirrorOnAllScreens && i < screens.count {
+                screen = screens[i]
+            } else {
+                screen = NSScreen.main ?? screens.first!
+            }
+            let sf = screen.frame
+            let x = sf.midX - panelWidth / 2
+            let y = sf.midY - panelHeight / 2
+            panel.setFrameOrigin(NSPoint(x: x, y: y))
+            panel.orderFront(nil)
+        }
         isSwitcherVisible = true
 
         // Background: resolve real titles, minimized windows, and AXUIElements
@@ -764,20 +799,32 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self.switcherState.windows = fullWindows
                 self.switcherState.selectedIndex = min(currentIndex, max(fullWindows.count - 1, 0))
 
-                // Re-layout panel if window count changed
-                let screenFrame = (NSScreen.main ?? NSScreen.screens.first)?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-                let maxPanelWidth = screenFrame.width * 0.9
+                // Re-layout panels if window count changed
+                let primaryFrame = (NSScreen.main ?? NSScreen.screens.first)?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+                let maxPanelWidth = primaryFrame.width * 0.9
                 let maxColumns = max(1, Int((maxPanelWidth - 32) / 160))
                 let columns = min(maxColumns, fullWindows.count)
                 let rows = Int(ceil(Double(fullWindows.count) / Double(columns)))
                 self.switcherState.columns = columns
 
                 let panelWidth = CGFloat(columns) * 160 + 32
-                let panelHeight = min(70 + CGFloat(rows) * 160, screenFrame.height * 0.85)
-                self.switcherPanel.setContentSize(NSSize(width: panelWidth, height: panelHeight))
-                let x = screenFrame.midX - panelWidth / 2
-                let y = screenFrame.midY - panelHeight / 2
-                self.switcherPanel.setFrameOrigin(NSPoint(x: x, y: y))
+                let panelHeight = min(70 + CGFloat(rows) * 160, primaryFrame.height * 0.85)
+                let panelSize = NSSize(width: panelWidth, height: panelHeight)
+
+                let screens = NSScreen.screens
+                for (i, panel) in self.switcherPanels.enumerated() {
+                    panel.setContentSize(panelSize)
+                    let screen: NSScreen
+                    if self.mirrorOnAllScreens && i < screens.count {
+                        screen = screens[i]
+                    } else {
+                        screen = NSScreen.main ?? screens.first!
+                    }
+                    let sf = screen.frame
+                    let x = sf.midX - panelWidth / 2
+                    let y = sf.midY - panelHeight / 2
+                    panel.setFrameOrigin(NSPoint(x: x, y: y))
+                }
             }
         }
 
@@ -808,6 +855,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func hideSwitcher() {
         guard isSwitcherVisible else { return }
         isSwitcherVisible = false
-        switcherPanel.orderOut(nil)
+        for panel in switcherPanels {
+            panel.orderOut(nil)
+        }
     }
 }

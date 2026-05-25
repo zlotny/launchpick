@@ -214,6 +214,7 @@ class SettingsState: ObservableObject {
     @Published var suppressSystemShortcut: Bool = false
     @Published var spotlightShortcut: String = ""
     @Published var groupByApp: Bool = false
+    @Published var mirrorOnAllScreens: Bool = false
     var columns: Int = 4
 
     var selectedIndex: Int? {
@@ -241,6 +242,7 @@ class SettingsState: ObservableObject {
         suppressSystemShortcut = config.suppressSystemShortcut ?? false
         spotlightShortcut = config.spotlightShortcut ?? ""
         groupByApp = config.groupByApp ?? false
+        mirrorOnAllScreens = config.mirrorOnAllScreens ?? false
         columns = config.columns ?? 4
         launchers = config.launchers.map { EditableLauncher.from($0) }
         selectedID = launchers.first?.id
@@ -258,6 +260,7 @@ class SettingsState: ObservableObject {
             suppressSystemShortcut: suppressSystemShortcut,
             spotlightShortcut: spotlightShortcut.isEmpty ? nil : spotlightShortcut,
             groupByApp: groupByApp ? true : nil,
+            mirrorOnAllScreens: mirrorOnAllScreens ? true : nil,
             columns: columns,
             launchers: launchers.map { $0.toConfig() }
         )
@@ -630,6 +633,8 @@ struct GeneralSettingsTab: View {
             Section("Window Switcher") {
                 Toggle("Group windows by application", isOn: $state.groupByApp)
                     .onChange(of: state.groupByApp) { _ in state.save() }
+                Toggle("Mirror on all screens", isOn: $state.mirrorOnAllScreens)
+                    .onChange(of: state.mirrorOnAllScreens) { _ in state.save() }
                 HStack {
                     Text("All Windows")
                     Spacer()
@@ -654,7 +659,7 @@ struct GeneralSettingsTab: View {
                     }
                     .frame(width: 200, height: 28)
                 }
-                Text("All Windows: hold modifier + press key to cycle, release to activate.\nCycle Same App: each press brings the next window of the current app to front.\nCycle Same App (Visible): same but skips minimized windows.")
+                Text("Mirror on all screens: displays the switcher simultaneously on every connected display.\nAll Windows: hold modifier + press key to cycle, release to activate.\nCycle Same App: each press brings the next window of the current app to front.\nCycle Same App (Visible): same but skips minimized windows.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
